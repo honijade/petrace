@@ -5,6 +5,7 @@ extends CanvasLayer
 signal next_level_requested
 signal retry_requested
 signal restart_campaign_requested
+signal menu_requested
 
 const TRACK_WIDTH: float = 320.0
 const MARKER_SIZE: float = 14.0
@@ -21,6 +22,7 @@ var _result_subtitle: Label = null
 var _next_button: Button = null
 var _retry_button: Button = null
 var _campaign_button: Button = null
+var _menu_button: Button = null
 
 
 func _ready() -> void:
@@ -50,7 +52,7 @@ func show_countdown(text: String) -> void:
 	_countdown_label.visible = not text.is_empty()
 
 
-func show_result(dog_won: bool, elapsed: float, is_final_level: bool) -> void:
+func show_result(dog_won: bool, elapsed: float, is_final_level: bool, new_best: bool = false) -> void:
 	_countdown_label.visible = false
 	_result_overlay.visible = true
 
@@ -78,6 +80,16 @@ func show_result(dog_won: bool, elapsed: float, is_final_level: bool) -> void:
 		_retry_button.visible = true
 		_retry_button.text = "Retry Level (R)"
 		_campaign_button.visible = false
+
+	if dog_won:
+		var best_text: String = GameState.format_time(GameState.get_best_time(GameState.selected_level))
+		if new_best:
+			_result_subtitle.text += "\nNEW BEST TIME!"
+		else:
+			_result_subtitle.text += "\nBest: " + best_text
+
+	var focus_target: Button = _next_button if _next_button.visible else _retry_button
+	focus_target.grab_focus()
 
 
 func _build_ui() -> void:
@@ -127,7 +139,7 @@ func _build_ui() -> void:
 
 	# Bottom controls hint
 	var hint_label: Label = Label.new()
-	hint_label.text = "Move: A / D or Left / Right  |  Jump: Space / W  |  Retry: R"
+	hint_label.text = "Move: A / D or Left / Right  |  Jump: Space / W  |  Retry: R  |  Pause: Esc"
 	hint_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint_label.offset_top = -30.0
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -203,6 +215,13 @@ func _build_ui() -> void:
 	_campaign_button.custom_minimum_size = Vector2(150.0, 40.0)
 	_campaign_button.pressed.connect(func() -> void: restart_campaign_requested.emit())
 	buttons_row.add_child(_campaign_button)
+
+	_menu_button = Button.new()
+	_menu_button.text = "Main Menu"
+	_menu_button.custom_minimum_size = Vector2(200.0, 40.0)
+	_menu_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
+	vbox.add_child(_menu_button)
 
 
 func _build_progress_track() -> Control:

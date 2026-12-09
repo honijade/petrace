@@ -11,9 +11,14 @@ config_version=5
 [application]
 
 config/name="petrace"
-run/main_scene="uid://ca2jbc7wahr7k"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
+
+[autoload]
+
+GameState="*uid://cavmda7gxasyh"
+PauseMenu="*uid://dvwj80c7v2bbp"
 
 [display]
 

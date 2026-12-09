@@ -69,7 +69,7 @@ static func build_level(config: LevelConfig) -> BuildResult:
 						result.finish_x = cell_center.x
 						result.finish_trigger = _spawn_finish_line(root, cell_center.x, result.level_height)
 				"^":
-					_spawn_hazard(root, cell_center)
+					_spawn_hazard(root, lines, row, col, cell_center)
 				">":
 					_spawn_boost_pad(root, cell_center)
 				"B":
@@ -219,10 +219,39 @@ static func _spawn_finish_line(root: Node2D, finish_x: float, level_height: floa
 	return trigger
 
 
-static func _spawn_hazard(root: Node2D, cell_center: Vector2) -> void:
+static func _spawn_hazard(
+	root: Node2D,
+	lines: Array[String],
+	row: int,
+	col: int,
+	cell_center: Vector2
+) -> void:
+	var offset: Vector2 = Vector2(0.0, 10.0)
+	var hitbox_size: Vector2 = Vector2(28.0, 20.0)
+	var rot_deg: float = 0.0
+
+	if _is_char_at(lines, col, row + 1, "#") or _is_char_at(lines, col, row + 1, "="):
+		pass
+	elif _is_char_at(lines, col - 1, row, "#"):
+		offset = Vector2(-10.0, 0.0)
+		hitbox_size = Vector2(20.0, 32.0)
+		rot_deg = 90.0
+	elif _is_char_at(lines, col + 1, row, "#"):
+		offset = Vector2(10.0, 0.0)
+		hitbox_size = Vector2(20.0, 32.0)
+		rot_deg = -90.0
+	elif _is_char_at(lines, col, row - 1, "#"):
+		offset = Vector2(0.0, -10.0)
+		hitbox_size = Vector2(28.0, 20.0)
+		rot_deg = 180.0
+
 	var trigger: LevelTrigger = LevelTrigger.new()
-	trigger.position = Vector2(cell_center.x, cell_center.y + 10.0)
-	trigger.setup(LevelTrigger.Kind.HAZARD, Vector2(28.0, 20.0))
+	trigger.position = cell_center + offset
+	trigger.setup(LevelTrigger.Kind.HAZARD, hitbox_size)
+
+	var visual: Node2D = Node2D.new()
+	visual.rotation_degrees = rot_deg
+	trigger.add_child(visual)
 
 	for i: int in range(2):
 		var spike: Polygon2D = Polygon2D.new()
@@ -233,7 +262,7 @@ static func _spawn_hazard(root: Node2D, cell_center: Vector2) -> void:
 			Vector2(x_off + 8.0, -10.0),
 			Vector2(x_off + 16.0, 10.0),
 		])
-		trigger.add_child(spike)
+		visual.add_child(spike)
 
 	root.add_child(trigger)
 

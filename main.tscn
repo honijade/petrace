@@ -4,3 +4,4 @@
 
 [node name="Main" type="Node2D" unique_id=135469635]
 script = ExtResource("1_ig7tw")
+start_level_index = null

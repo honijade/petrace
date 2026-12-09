@@ -6,6 +6,9 @@ const ACCELERATION: float = 1900.0
 
 var _jump_cooldown_duration: float = 0.25
 var _jump_cooldown_timer: float = 0.0
+var _wall_jump_lock: float = 0.0
+var _move_dir: float = 1.0
+var _air_from_wall_jump: bool = false
 var _stuck_timer: float = 0.0
 var _backtrack_timer: float = 0.0
 var _best_x: float = -INF
@@ -14,6 +17,7 @@ var _wall_ray: RayCast2D = null
 var _high_wall_ray: RayCast2D = null
 var _floor_ahead_ray: RayCast2D = null
 var _hazard_ray: RayCast2D = null
+var _wall_hazard_ray: RayCast2D = null
 var _tail_node: Polygon2D = null
 var _tail_time: float = 0.0
 
@@ -40,6 +44,9 @@ func initialize_spawn(spawn_pos: Vector2, p_fall_limit_y: float) -> void:
 	_stuck_timer = 0.0
 	_backtrack_timer = 0.0
 	_jump_cooldown_timer = 0.0
+	_wall_jump_lock = 0.0
+	_move_dir = 1.0
+	_air_from_wall_jump = false
 
 
 func hit_hazard() -> void:
@@ -47,6 +54,9 @@ func hit_hazard() -> void:
 	_best_x = global_position.x
 	_stuck_timer = 0.0
 	_backtrack_timer = 0.0
+	_wall_jump_lock = 0.0
+	_move_dir = 1.0
+	_air_from_wall_jump = false
 
 
 func _build_visuals(root: Node2D) -> void:
@@ -143,18 +153,53 @@ func _setup_sensors() -> void:
 	_hazard_ray.collide_with_bodies = false
 	add_child(_hazard_ray)
 
+	_wall_hazard_ray = RayCast2D.new()
+	_wall_hazard_ray.position = Vector2(0.0, 0.0)
+	_wall_hazard_ray.target_position = Vector2(140.0, 0.0)
+	_wall_hazard_ray.collision_mask = 4
+	_wall_hazard_ray.collide_with_areas = true
+	_wall_hazard_ray.collide_with_bodies = false
+	add_child(_wall_hazard_ray)
+
 
 func _step_racer(delta: float) -> void:
 	if _jump_cooldown_timer > 0.0:
 		_jump_cooldown_timer = maxf(0.0, _jump_cooldown_timer - delta)
+	if _wall_jump_lock > 0.0:
+		_wall_jump_lock = maxf(0.0, _wall_jump_lock - delta)
 
-	if global_position.x > _best_x + 4.0:
-		_best_x = global_position.x
+	if is_on_floor():
+		_move_dir = 1.0
+		_air_from_wall_jump = false
+
+	if global_position.x > _best_x + 4.0 or _air_from_wall_jump:
+		if global_position.x > _best_x + 4.0:
+			_best_x = global_position.x
 		_stuck_timer = 0.0
 	else:
 		_stuck_timer += delta
 
-	var move_dir: float = 1.0
+	# Wall jump when airborne and touching a vertical wall
+	if is_on_wall_only() and _wall_jump_lock <= 0.0 and velocity.y >= -60.0:
+		var wall_normal_x: float = get_wall_normal().x
+		if not is_zero_approx(wall_normal_x):
+			velocity.y = jump_velocity
+			velocity.x = wall_normal_x * get_current_speed()
+			_move_dir = wall_normal_x
+			_wall_jump_lock = 0.14
+			_air_from_wall_jump = true
+			_stuck_timer = 0.0
+
+	# Avoid steering into a spiked wall after a wall jump
+	if _air_from_wall_jump and _wall_jump_lock <= 0.0:
+		_wall_hazard_ray.target_position.x = _move_dir * 140.0
+		_wall_hazard_ray.force_raycast_update()
+		if _wall_hazard_ray.is_colliding():
+			var collider: Object = _wall_hazard_ray.get_collider()
+			if collider is Node and (collider as Node).is_in_group(&"hazard"):
+				_move_dir = -_move_dir
+
+	var move_dir: float = _move_dir
 	if _backtrack_timer > 0.0:
 		_backtrack_timer = maxf(0.0, _backtrack_timer - delta)
 		move_dir = -1.0
@@ -163,8 +208,9 @@ func _step_racer(delta: float) -> void:
 		_stuck_timer = 0.0
 		move_dir = -1.0
 
-	var target_speed: float = move_dir * get_current_speed()
-	velocity.x = move_toward(velocity.x, target_speed, ACCELERATION * delta)
+	if _wall_jump_lock <= 0.0:
+		var target_speed: float = move_dir * get_current_speed()
+		velocity.x = move_toward(velocity.x, target_speed, ACCELERATION * delta)
 
 	if is_on_floor() and _jump_cooldown_timer <= 0.0 and _should_jump():
 		velocity.y = jump_velocity

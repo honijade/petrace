@@ -8,8 +8,27 @@ const FRICTION: float = 2000.0
 const COYOTE_TIME: float = 0.10
 const JUMP_BUFFER_TIME: float = 0.10
 
+## --- Wall jumping (Super Meat Boy / Hollow Knight feel) ---
+@export var wall_slide_speed: float = 95.0
+## Horizontal kick away from the wall. Smaller = easier to come back to the same wall.
+@export var wall_jump_push: float = 250.0
+@export var wall_jump_velocity: float = -520.0
+## Time after a wall jump where steering is disabled. Smaller = turn around sooner.
+@export var wall_jump_lock_time: float = 0.09
+## How close (px) to a wall still counts as touching it.
+@export var wall_stick_distance: float = 8.0
+## Grace time to wall jump after leaving a wall.
+@export var wall_coyote_time: float = 0.14
+## Air acceleration right after a wall jump (fast turnaround back to the wall).
+@export var wall_air_accel: float = 4200.0
+@export var wall_air_accel_window: float = 0.6
+
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
+var _wall_coyote_timer: float = 0.0
+var _wall_lock_timer: float = 0.0
+var _last_wall_normal_x: float = 0.0
+var _since_wall_jump: float = 99.0
 var _tail_node: ColorRect = null
 var _tail_time: float = 0.0
 
@@ -87,39 +106,94 @@ func _build_visuals(root: Node2D) -> void:
 
 
 func _step_racer(delta: float) -> void:
+	var move_dir: float = _get_move_axis()
+
+	_since_wall_jump += delta
+
 	if is_on_floor():
 		_coyote_timer = COYOTE_TIME
+		_wall_coyote_timer = 0.0
+		_wall_lock_timer = 0.0
+		_since_wall_jump = 99.0
 	else:
 		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+
+	if _wall_lock_timer > 0.0:
+		_wall_lock_timer = maxf(0.0, _wall_lock_timer - delta)
+
+	var wall_normal_x: float = _probe_wall()
+	if wall_normal_x != 0.0 and _wall_lock_timer <= 0.0:
+		_last_wall_normal_x = wall_normal_x
+		_wall_coyote_timer = wall_coyote_time
+		if move_dir * wall_normal_x < -0.1 and velocity.y > 0.0:
+			velocity.y = minf(velocity.y, wall_slide_speed)
+	else:
+		_wall_coyote_timer = maxf(0.0, _wall_coyote_timer - delta)
 
 	if _is_jump_just_pressed():
 		_jump_buffer_timer = JUMP_BUFFER_TIME
 	else:
 		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
 
-	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
-		velocity.y = jump_velocity
-		_coyote_timer = 0.0
-		_jump_buffer_timer = 0.0
+	if _jump_buffer_timer > 0.0:
+		if _coyote_timer > 0.0:
+			velocity.y = jump_velocity
+			_coyote_timer = 0.0
+			_jump_buffer_timer = 0.0
+		elif _wall_coyote_timer > 0.0 and _wall_lock_timer <= 0.0:
+			velocity.y = wall_jump_velocity
+			velocity.x = _last_wall_normal_x * wall_jump_push
+			_wall_coyote_timer = 0.0
+			_jump_buffer_timer = 0.0
+			_wall_lock_timer = wall_jump_lock_time
+			_since_wall_jump = 0.0
 
 	if _is_jump_just_released() and velocity.y < -180.0:
 		velocity.y *= 0.55
 
-	var move_dir: float = _get_move_axis()
-	var target_speed: float = move_dir * get_current_speed()
-	var accel: float = ACCELERATION if is_on_floor() else AIR_ACCELERATION
-
-	if not is_zero_approx(move_dir):
-		velocity.x = move_toward(velocity.x, target_speed, accel * delta)
-	else:
-		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+	if _wall_lock_timer <= 0.0:
+		var target_speed: float = move_dir * get_current_speed()
+		var accel: float = ACCELERATION
+		if not is_on_floor():
+			accel = wall_air_accel if _since_wall_jump < wall_air_accel_window else AIR_ACCELERATION
+		if not is_zero_approx(move_dir):
+			velocity.x = move_toward(velocity.x, target_speed, accel * delta)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 
 	_animate_tail(delta)
 
 
 func _on_bounced() -> void:
+	_since_wall_jump = 99.0
 	_coyote_timer = 0.0
 	_jump_buffer_timer = 0.0
+	_wall_coyote_timer = 0.0
+	_wall_lock_timer = 0.0
+
+
+func hit_hazard() -> void:
+	super.hit_hazard()
+	_coyote_timer = 0.0
+	_jump_buffer_timer = 0.0
+	_wall_coyote_timer = 0.0
+	_wall_lock_timer = 0.0
+
+
+## Returns the wall's normal x (+1 = wall on the left, -1 = wall on the right), or 0.
+## Checks a few pixels sideways so you don't have to be pressed exactly against the wall.
+func _probe_wall() -> float:
+	if is_on_floor():
+		return 0.0
+	if is_on_wall_only():
+		var normal_x: float = get_wall_normal().x
+		if not is_zero_approx(normal_x):
+			return signf(normal_x)
+	if test_move(global_transform, Vector2(wall_stick_distance, 0.0)):
+		return -1.0
+	if test_move(global_transform, Vector2(-wall_stick_distance, 0.0)):
+		return 1.0
+	return 0.0
 
 
 func _animate_tail(delta: float) -> void:

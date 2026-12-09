@@ -7,8 +7,6 @@ enum RaceState {
 	FINISHED,
 }
 
-@export_range(0, 4) var start_level_index: int = 0
-
 var _levels: Array[LevelConfig] = []
 var _current_index: int = 0
 var _state: RaceState = RaceState.COUNTDOWN
@@ -36,9 +34,10 @@ func _ready() -> void:
 	_hud.next_level_requested.connect(_on_next_level_requested)
 	_hud.retry_requested.connect(_on_retry_requested)
 	_hud.restart_campaign_requested.connect(_on_restart_campaign_requested)
+	_hud.menu_requested.connect(_on_menu_requested)
 	add_child(_hud)
 
-	_current_index = clampi(start_level_index, 0, _levels.size() - 1)
+	_current_index = clampi(GameState.selected_level - 1, 0, _levels.size() - 1)
 	_load_level(_current_index)
 
 
@@ -82,6 +81,7 @@ func _load_level(index: int) -> void:
 		_level_result.level_root.queue_free()
 
 	_current_index = index
+	GameState.selected_level = _current_index + 1
 	var config: LevelConfig = _levels[_current_index]
 	_level_result = LevelLoader.build_level(config)
 	add_child(_level_result.level_root)
@@ -135,8 +135,11 @@ func _on_finish_crossed(racer: RacerBase) -> void:
 	_update_hud_progress()
 
 	var dog_won: bool = racer is PlayerDog
+	var new_best: bool = false
+	if dog_won:
+		new_best = GameState.record_finish(_current_index + 1, _race_elapsed)
 	var is_final: bool = _current_index >= _levels.size() - 1
-	_hud.show_result(dog_won, _race_elapsed, is_final)
+	_hud.show_result(dog_won, _race_elapsed, is_final, new_best)
 
 
 func _on_next_level_requested() -> void:
@@ -150,3 +153,7 @@ func _on_retry_requested() -> void:
 
 func _on_restart_campaign_requested() -> void:
 	_load_level(0)
+
+
+func _on_menu_requested() -> void:
+	GameState.go_to_menu()
