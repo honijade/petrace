@@ -38,6 +38,7 @@ func _ready() -> void:
 
 	stack.add_child(_make_label("PET RACE", 64, Color(1.0, 0.85, 0.35)))
 	stack.add_child(_make_label("dog vs cat - first to the flag wins", 20, Color(0.85, 0.9, 1.0)))
+	stack.add_child(_make_label("by: Daniel Jade Sanding", 18, Color(1.0, 0.85, 0.35)))
 
 	if not ResourceLoader.exists(GameState.GAME_SCENE):
 		stack.add_child(_make_label("Fix GameState.GAME_SCENE: scene not found", 16, Color(1.0, 0.4, 0.4)))
