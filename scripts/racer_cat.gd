@@ -42,6 +42,13 @@ func initialize_spawn(spawn_pos: Vector2, p_fall_limit_y: float) -> void:
 	_jump_cooldown_timer = 0.0
 
 
+func hit_hazard() -> void:
+	super.hit_hazard()
+	_best_x = global_position.x
+	_stuck_timer = 0.0
+	_backtrack_timer = 0.0
+
+
 func _build_visuals(root: Node2D) -> void:
 	# Body (sleek slate-tuxedo cat)
 	var body: ColorRect = ColorRect.new()

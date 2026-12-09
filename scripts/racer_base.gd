@@ -157,7 +157,7 @@ func _apply_gravity(delta: float) -> void:
 func _update_safe_position(delta: float) -> void:
 	if is_on_floor():
 		_safe_sample_timer += delta
-		if _safe_sample_timer >= 0.35:
+		if _safe_sample_timer >= 0.15:
 			_safe_sample_timer = 0.0
 			_safe_position = _last_grounded_sample
 			_last_grounded_sample = global_position
